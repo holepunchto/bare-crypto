@@ -10,6 +10,7 @@
 #include <openssl/curve25519.h>
 #include <openssl/digest.h>
 #include <openssl/evp.h>
+#include <openssl/hkdf.h>
 #include <openssl/hmac.h>
 #include <openssl/mem.h>
 #include <openssl/rand.h>
@@ -1890,6 +1891,109 @@ bare_crypto_pbkdf2(js_env_t *env, js_callback_info_t *info) {
 }
 
 static js_value_t *
+bare_crypto_hkdf(js_env_t *env, js_callback_info_t *info) {
+  int err;
+
+  size_t argc = 11;
+  js_value_t *argv[11];
+
+  err = js_get_callback_info(env, info, &argc, argv, NULL, NULL);
+  assert(err == 0);
+
+  assert(argc == 11);
+
+  uint32_t type;
+  err = js_get_value_uint32(env, argv[0], &type);
+  assert(err == 0);
+
+  uint8_t *ikm;
+  size_t ikm_cap;
+  err = js_get_arraybuffer_info(env, argv[1], (void **) &ikm, &ikm_cap);
+  assert(err == 0);
+
+  int64_t ikm_offset;
+  err = js_get_value_int64(env, argv[2], &ikm_offset);
+  assert(err == 0);
+
+  int64_t ikm_len;
+  err = js_get_value_int64(env, argv[3], &ikm_len);
+  assert(err == 0);
+
+  if (ikm_offset < 0 || ikm_len < 0 || ikm_offset > (int64_t) ikm_cap || ikm_len > (int64_t) ikm_cap - ikm_offset) {
+    err = js_throw_range_error(env, NULL, "Buffer out of range");
+    assert(err == 0);
+
+    return NULL;
+  }
+
+  uint8_t *salt;
+  size_t salt_cap;
+  err = js_get_arraybuffer_info(env, argv[4], (void **) &salt, &salt_cap);
+  assert(err == 0);
+
+  int64_t salt_offset;
+  err = js_get_value_int64(env, argv[5], &salt_offset);
+  assert(err == 0);
+
+  int64_t salt_len;
+  err = js_get_value_int64(env, argv[6], &salt_len);
+  assert(err == 0);
+
+  if (salt_offset < 0 || salt_len < 0 || salt_offset > (int64_t) salt_cap || salt_len > (int64_t) salt_cap - salt_offset) {
+    err = js_throw_range_error(env, NULL, "Buffer out of range");
+    assert(err == 0);
+
+    return NULL;
+  }
+
+  uint8_t *context;
+  size_t context_cap;
+  err = js_get_arraybuffer_info(env, argv[7], (void **) &context, &context_cap);
+  assert(err == 0);
+
+  int64_t context_offset;
+  err = js_get_value_int64(env, argv[8], &context_offset);
+  assert(err == 0);
+
+  int64_t context_len;
+  err = js_get_value_int64(env, argv[9], &context_len);
+  assert(err == 0);
+
+  if (context_offset < 0 || context_len < 0 || context_offset > (int64_t) context_cap || context_len > (int64_t) context_cap - context_offset) {
+    err = js_throw_range_error(env, NULL, "Buffer out of range");
+    assert(err == 0);
+
+    return NULL;
+  }
+
+  int64_t out_len;
+  err = js_get_value_int64(env, argv[10], &out_len);
+  assert(err == 0);
+
+  const EVP_MD *algorithm = bare_crypto__to_digest(env, type);
+
+  if (algorithm == NULL) return NULL;
+
+  if (out_len < 0 || out_len > 255 * (int64_t) EVP_MD_size(algorithm)) {
+    err = js_throw_range_error(env, NULL, "Invalid key length");
+    assert(err == 0);
+
+    return NULL;
+  }
+
+  js_value_t *handle;
+
+  uint8_t *out;
+  err = js_create_arraybuffer(env, out_len, (void **) &out, &handle);
+  assert(err == 0);
+
+  err = HKDF(out, out_len, algorithm, &ikm[ikm_offset], ikm_len, &salt[salt_offset], salt_len, &context[context_offset], context_len);
+  assert(err == 1);
+
+  return handle;
+}
+
+static js_value_t *
 bare_crypto_timing_safe_equal(js_env_t *env, js_callback_info_t *info) {
   int err;
 
@@ -2014,6 +2118,8 @@ bare_crypto_exports(js_env_t *env, js_value_t *exports) {
   V("randomFill", bare_crypto_random_fill)
 
   V("pbkdf2", bare_crypto_pbkdf2);
+
+  V("hkdf", bare_crypto_hkdf)
 
   V("timingSafeEqual", bare_crypto_timing_safe_equal);
 #undef V
