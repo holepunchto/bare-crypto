@@ -1,5 +1,6 @@
 require('./test/cipher')
 require('./test/hash')
+require('./test/hkdf')
 require('./test/hmac')
 require('./test/key')
 require('./test/pbkdf2')

@@ -6,6 +6,7 @@ import Hmac from './lib/hmac'
 import { Cipheriv, Decipheriv, type CipherAlgorithm } from './lib/cipher'
 import { randomBytes, randomFill, randomUUID } from './lib/random'
 import pbkdf2 from './lib/pbkdf2'
+import hkdf from './lib/hkdf'
 import { generateKeyPair } from './lib/key'
 import { sign, verify } from './lib/signature'
 import { timingSafeEqual } from './lib/timing'
@@ -110,6 +111,24 @@ declare function pbkdf2Sync(
   digest: HashAlgorithm | number
 ): Buffer
 
+/**
+ * @param digest - The hash algorithm, as a string or a numeric constant from `constants.hash`.
+ * @param ikm - The input keying material.
+ * @param salt - The salt; may be empty.
+ * @param info - Context and application specific information; may be empty.
+ * @param keylen - The length in bytes of the derived key; must be at most 255 times the size of
+ * the `digest` output.
+ * @throws {RangeError} `keylen` is out of range.
+ * @throws {UNKNOWN_HASH} `digest` is a string that does not name a supported hash algorithm.
+ */
+declare function hkdfSync(
+  digest: HashAlgorithm | number,
+  ikm: string | ArrayBuffer | ArrayBufferView,
+  salt: string | ArrayBuffer | ArrayBufferView,
+  info: string | ArrayBuffer | ArrayBufferView,
+  keylen: number
+): ArrayBuffer
+
 export {
   constants,
   Hash,
@@ -126,6 +145,8 @@ export {
   randomFillSync,
   pbkdf2,
   pbkdf2Sync,
+  hkdf,
+  hkdfSync,
   generateKeyPair,
   sign,
   verify,

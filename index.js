@@ -4,6 +4,7 @@ const Hmac = require('./lib/hmac')
 const { Cipheriv, Decipheriv } = require('./lib/cipher')
 const { randomBytes, randomFill, randomUUID } = require('./lib/random')
 const pbkdf2 = require('./lib/pbkdf2')
+const hkdf = require('./lib/hkdf')
 const { generateKeyPair } = require('./lib/key')
 const { sign, verify } = require('./lib/signature')
 const { timingSafeEqual } = require('./lib/timing')
@@ -50,6 +51,13 @@ exports.pbkdf2 = pbkdf2
 // For Node.js compatibility
 exports.pbkdf2Sync = function pbkdf2Sync(password, salt, iterations, keylen, digest) {
   return exports.pbkdf2(password, salt, iterations, keylen, digest)
+}
+
+exports.hkdf = hkdf
+
+// For Node.js compatibility
+exports.hkdfSync = function hkdfSync(digest, ikm, salt, info, keylen) {
+  return exports.hkdf(digest, ikm, salt, info, keylen)
 }
 
 exports.generateKeyPair = generateKeyPair
