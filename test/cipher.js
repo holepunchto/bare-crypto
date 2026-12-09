@@ -345,3 +345,10 @@ test('cipher, type guards', (t) => {
     /AssertionError/
   )
 })
+
+test('cipher, unknown numeric cipher', (t) => {
+  t.exception(
+    () => crypto.createCipheriv(1.5, Buffer.alloc(32), Buffer.alloc(16)),
+    /UNKNOWN_CIPHER/
+  )
+})

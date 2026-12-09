@@ -53,3 +53,15 @@ test('hash, type guards', (t) => {
   t.exception(() => crypto.createHash('sha1').update(NaN), /AssertionError/)
   t.exception(() => crypto.createHash('ripemd160').update(NaN), /AssertionError/)
 })
+
+test('hash, unknown numeric hash', (t) => {
+  t.plan(4)
+
+  t.exception(() => crypto.createHash(crypto.constants.hash.SHA256 + 0.5), /UNKNOWN_HASH/)
+
+  t.exception(() => crypto.createHash(-1), /UNKNOWN_HASH/)
+
+  t.exception(() => crypto.createHash(2 ** 32), /UNKNOWN_HASH/)
+
+  t.exception(() => crypto.createHash(0xffff), /UNKNOWN_HASH/)
+})

@@ -136,11 +136,13 @@ test('hkdf, unknown digest', (t) => {
 })
 
 test('hkdf, key length out of range', (t) => {
-  t.plan(5)
+  t.plan(6)
 
   t.exception.all(() => crypto.hkdf('sha256', 'key', 'salt', 'info', 0), /Invalid key length/)
 
   t.exception.all(() => crypto.hkdf('sha256', 'key', 'salt', 'info', -1), /Invalid key length/)
+
+  t.exception.all(() => crypto.hkdf('sha256', 'key', 'salt', 'info', 1.5), /Invalid key length/)
 
   t.exception.all(
     () => crypto.hkdf('sha256', 'key', 'salt', 'info', 0x80000000),

@@ -63,3 +63,7 @@ test('ed25519, using disposes key', (t) => {
 
   t.is(key.destroyed, true)
 })
+
+test('generateKeyPair, unknown numeric key type', (t) => {
+  t.exception(() => crypto.generateKeyPair(1.5), /UNKNOWN_KEY_TYPE/)
+})
