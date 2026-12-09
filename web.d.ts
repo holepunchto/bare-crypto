@@ -74,6 +74,14 @@ interface SubtleCrypto {
     usages: ('deriveKey' | 'deriveBits')[]
   ): Promise<CryptoKey<'PBKDF2'>>
 
+  importKey(
+    format: 'raw',
+    keyData: Buffer | ArrayBuffer,
+    algorithm: { name: 'HKDF' } | 'HKDF',
+    extractable: false,
+    usages: ('deriveKey' | 'deriveBits')[]
+  ): Promise<CryptoKey<'HKDF'>>
+
   exportKey(format: 'raw' | 'spki' | 'pkcs8', key: CryptoKey): Promise<ArrayBuffer>
   exportKey(format: 'jwk', key: CryptoKey): Promise<JWK>
 
@@ -113,8 +121,22 @@ interface SubtleCrypto {
     length: number
   ): Promise<ArrayBuffer>
 
+  deriveBits(
+    algorithm: { name: 'HKDF'; hash: HashArg; salt: Buffer; info: Buffer },
+    key: CryptoKey,
+    length: number
+  ): Promise<ArrayBuffer>
+
   deriveKey(
     algorithm: { name: 'PBKDF2'; hash: HashArg; salt: Buffer; iterations: number },
+    baseKey: CryptoKey,
+    derivedKeyType: { name: 'HMAC'; hash: HashArg },
+    extractable: boolean,
+    usages: ('sign' | 'verify')[]
+  ): Promise<CryptoKey>
+
+  deriveKey(
+    algorithm: { name: 'HKDF'; hash: HashArg; salt: Buffer; info: Buffer },
     baseKey: CryptoKey,
     derivedKeyType: { name: 'HMAC'; hash: HashArg },
     extractable: boolean,

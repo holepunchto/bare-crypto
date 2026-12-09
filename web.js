@@ -3,6 +3,7 @@ const errors = require('./lib/errors')
 const CryptoKey = require('./lib/web/crypto-key')
 const hmac = require('./lib/web/algorithm/hmac')
 const pbkdf2 = require('./lib/web/algorithm/pbkdf2')
+const hkdf = require('./lib/web/algorithm/hkdf')
 const ed25519 = require('./lib/web/algorithm/ed25519')
 const sha = require('./lib/web/algorithm/sha')
 
@@ -63,6 +64,8 @@ exports.SubtleCrypto = class SubtleCrypto {
           return ed25519.importKey(format, keyData, algorithm, extractable, usages)
         case 'pbkdf2':
           return pbkdf2.importKey(format, keyData, algorithm, extractable, usages)
+        case 'hkdf':
+          return hkdf.importKey(format, keyData, algorithm, extractable, usages)
         default:
           throw errors.NOT_SUPPORTED(
             `Algorithm '${algorithm.name}' does not support the importKey() operation`
@@ -154,6 +157,8 @@ exports.SubtleCrypto = class SubtleCrypto {
     switch (algorithm.name.toLowerCase()) {
       case 'pbkdf2':
         return pbkdf2.deriveBits(algorithm, key, length)
+      case 'hkdf':
+        return hkdf.deriveBits(algorithm, key, length)
       default:
         throw errors.NOT_SUPPORTED(
           `Algorithm '${algorithm.name}' does not support the deriveBits() operation`
@@ -194,6 +199,9 @@ exports.SubtleCrypto = class SubtleCrypto {
     switch (algorithm.name.toLowerCase()) {
       case 'pbkdf2':
         secret = pbkdf2.deriveBits(algorithm, baseKey, length)
+        break
+      case 'hkdf':
+        secret = hkdf.deriveBits(algorithm, baseKey, length)
         break
       default:
         throw errors.NOT_SUPPORTED(
