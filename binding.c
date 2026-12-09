@@ -2119,7 +2119,7 @@ bare_crypto_exports(js_env_t *env, js_value_t *exports) {
 
   V("pbkdf2", bare_crypto_pbkdf2);
 
-  V("hkdf", bare_crypto_hkdf)
+  V("hkdf", bare_crypto_hkdf);
 
   V("timingSafeEqual", bare_crypto_timing_safe_equal);
 #undef V
