@@ -340,7 +340,7 @@ test('subtle, importKey ed25519 jwk, round trip', async (t) => {
   t.ok(await webcrypto.subtle.verify('Ed25519', publicKey, signature, data))
 })
 
-test('subtle, importKey pbkdf2 + exportKey raw', async (t) => {
+test('subtle, importKey pbkdf2, exportKey is rejected', async (t) => {
   const key = await webcrypto.subtle.importKey('raw', Buffer.from('secret'), 'PBKDF2', false, [
     'deriveKey',
     'deriveBits'
@@ -425,6 +425,58 @@ test('subtle, deriveBits pbkdf2', async (t) => {
   )
 })
 
+test('subtle, deriveBits pbkdf2, arraybuffer salt', async (t) => {
+  const key = await webcrypto.subtle.importKey('raw', Buffer.from('secret'), 'PBKDF2', false, [
+    'deriveBits'
+  ])
+
+  const bits = await webcrypto.subtle.deriveBits(
+    {
+      name: 'PBKDF2',
+      hash: 'SHA-512',
+      salt: new Uint8Array(Buffer.from('salt')).buffer,
+      iterations: 1000
+    },
+    key,
+    256
+  )
+
+  t.is(
+    Buffer.from(bits).toString('hex'),
+    'f76f72381b75f0deb1c339334a8c8974366cadbc6bf46460f978363de8d210db'
+  )
+})
+
+test('subtle, deriveBits pbkdf2, invalid parameters', async (t) => {
+  const key = await webcrypto.subtle.importKey('raw', Buffer.from('secret'), 'PBKDF2', false, [
+    'deriveBits'
+  ])
+
+  const algorithm = { name: 'PBKDF2', hash: 'SHA-512', salt: Buffer.from('salt'), iterations: 1000 }
+
+  await t.exception(
+    () => webcrypto.subtle.deriveBits({ ...algorithm, hash: 'MD5' }, key, 256),
+    /NOT_SUPPORTED/
+  )
+
+  await t.exception.all(
+    () => webcrypto.subtle.deriveBits({ ...algorithm, hash: undefined }, key, 256),
+    TypeError
+  )
+
+  await t.exception.all(
+    () => webcrypto.subtle.deriveBits({ ...algorithm, salt: undefined }, key, 256),
+    TypeError
+  )
+
+  await t.exception.all(
+    () => webcrypto.subtle.deriveBits({ ...algorithm, iterations: undefined }, key, 256),
+    TypeError
+  )
+
+  await t.exception(() => webcrypto.subtle.deriveBits(algorithm, key, -8), /OPERATION_ERROR/)
+})
+
 test('subtle, deriveKey pbkdf2', async (t) => {
   const key = await webcrypto.subtle.importKey('raw', Buffer.from('secret'), 'PBKDF2', false, [
     'deriveKey'
@@ -448,7 +500,7 @@ test('subtle, deriveKey pbkdf2', async (t) => {
   t.alike(derivedKey.usages, ['sign'])
 })
 
-test('subtle, importKey hkdf + exportKey raw', async (t) => {
+test('subtle, importKey hkdf, exportKey is rejected', async (t) => {
   const key = await webcrypto.subtle.importKey('raw', Buffer.from('secret'), 'HKDF', false, [
     'deriveKey',
     'deriveBits'
@@ -537,6 +589,63 @@ test('subtle, deriveBits hkdf, length too large', async (t) => {
       ),
     /OPERATION_ERROR/
   )
+})
+
+test('subtle, deriveBits hkdf, arraybuffer salt and info', async (t) => {
+  const key = await webcrypto.subtle.importKey('raw', Buffer.from('secret'), 'HKDF', false, [
+    'deriveBits'
+  ])
+
+  const bits = await webcrypto.subtle.deriveBits(
+    {
+      name: 'HKDF',
+      hash: 'SHA-256',
+      salt: new Uint8Array(Buffer.from('salt')).buffer,
+      info: new Uint8Array(Buffer.from('info')).buffer
+    },
+    key,
+    256
+  )
+
+  t.is(
+    Buffer.from(bits).toString('hex'),
+    'f6d2fcc47cb939deafe3853a1e641a27e6924aff7a63d09cb04ccfffbe4776ef'
+  )
+})
+
+test('subtle, deriveBits hkdf, invalid parameters', async (t) => {
+  const key = await webcrypto.subtle.importKey('raw', Buffer.from('secret'), 'HKDF', false, [
+    'deriveBits'
+  ])
+
+  const algorithm = {
+    name: 'HKDF',
+    hash: 'SHA-256',
+    salt: Buffer.from('salt'),
+    info: Buffer.from('info')
+  }
+
+  await t.exception(
+    () => webcrypto.subtle.deriveBits({ ...algorithm, hash: 'MD5' }, key, 256),
+    /NOT_SUPPORTED/
+  )
+
+  await t.exception.all(
+    () => webcrypto.subtle.deriveBits({ ...algorithm, hash: undefined }, key, 256),
+    TypeError
+  )
+
+  await t.exception.all(
+    () => webcrypto.subtle.deriveBits({ ...algorithm, salt: undefined }, key, 256),
+    TypeError
+  )
+
+  await t.exception.all(
+    () => webcrypto.subtle.deriveBits({ ...algorithm, info: undefined }, key, 256),
+    TypeError
+  )
+
+  await t.exception(() => webcrypto.subtle.deriveBits(algorithm, key, -8), /OPERATION_ERROR/)
 })
 
 test('subtle, deriveKey hkdf', async (t) => {
