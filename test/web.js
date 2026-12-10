@@ -448,6 +448,125 @@ test('subtle, deriveKey pbkdf2', async (t) => {
   t.alike(derivedKey.usages, ['sign'])
 })
 
+test('subtle, importKey hkdf + exportKey raw', async (t) => {
+  const key = await webcrypto.subtle.importKey('raw', Buffer.from('secret'), 'HKDF', false, [
+    'deriveKey',
+    'deriveBits'
+  ])
+
+  t.is(key.type, 'secret')
+  t.is(key.extractable, false)
+  t.alike(key.algorithm, { name: 'HKDF' })
+  t.alike(key.usages, ['deriveKey', 'deriveBits'])
+
+  await t.exception(() => webcrypto.subtle.exportKey('raw', key), /INVALID_ACCESS/)
+})
+
+test('subtle, importKey hkdf, extractable', async (t) => {
+  await t.exception.all(
+    () => webcrypto.subtle.importKey('raw', Buffer.from('secret'), 'HKDF', true, ['deriveBits']),
+    SyntaxError
+  )
+})
+
+test('subtle, importKey hkdf, invalid usage', async (t) => {
+  await t.exception.all(
+    () => webcrypto.subtle.importKey('raw', Buffer.from('secret'), 'HKDF', false, ['sign']),
+    SyntaxError
+  )
+})
+
+test('subtle, deriveBits hkdf', async (t) => {
+  const key = await webcrypto.subtle.importKey('raw', Buffer.from('secret'), 'HKDF', false, [
+    'deriveBits'
+  ])
+
+  const bits = await webcrypto.subtle.deriveBits(
+    { name: 'HKDF', hash: 'SHA-256', salt: Buffer.from('salt'), info: Buffer.from('info') },
+    key,
+    256
+  )
+
+  t.is(
+    Buffer.from(bits).toString('hex'),
+    'f6d2fcc47cb939deafe3853a1e641a27e6924aff7a63d09cb04ccfffbe4776ef'
+  )
+})
+
+test('subtle, deriveBits hkdf, zero length', async (t) => {
+  const key = await webcrypto.subtle.importKey('raw', Buffer.from('secret'), 'HKDF', false, [
+    'deriveBits'
+  ])
+
+  const bits = await webcrypto.subtle.deriveBits(
+    { name: 'HKDF', hash: 'SHA-256', salt: Buffer.from('salt'), info: Buffer.from('info') },
+    key,
+    0
+  )
+
+  t.is(bits.byteLength, 0)
+})
+
+test('subtle, deriveBits hkdf, length not multiple of 8', async (t) => {
+  const key = await webcrypto.subtle.importKey('raw', Buffer.from('secret'), 'HKDF', false, [
+    'deriveBits'
+  ])
+
+  await t.exception(
+    () =>
+      webcrypto.subtle.deriveBits(
+        { name: 'HKDF', hash: 'SHA-256', salt: Buffer.from('salt'), info: Buffer.from('info') },
+        key,
+        7
+      ),
+    /OPERATION_ERROR/
+  )
+})
+
+test('subtle, deriveBits hkdf, length too large', async (t) => {
+  const key = await webcrypto.subtle.importKey('raw', Buffer.from('secret'), 'HKDF', false, [
+    'deriveBits'
+  ])
+
+  await t.exception(
+    () =>
+      webcrypto.subtle.deriveBits(
+        { name: 'HKDF', hash: 'SHA-256', salt: Buffer.from('salt'), info: Buffer.from('info') },
+        key,
+        (255 * 32 + 1) * 8
+      ),
+    /OPERATION_ERROR/
+  )
+})
+
+test('subtle, deriveKey hkdf', async (t) => {
+  const key = await webcrypto.subtle.importKey('raw', Buffer.from('secret'), 'HKDF', false, [
+    'deriveKey'
+  ])
+
+  const derivedKey = await webcrypto.subtle.deriveKey(
+    { name: 'HKDF', hash: 'SHA-512', salt: Buffer.from('salt'), info: Buffer.from('info') },
+    key,
+    { name: 'HMAC', hash: 'SHA-512' },
+    true,
+    ['sign']
+  )
+
+  t.is(derivedKey.type, 'secret')
+  t.is(derivedKey.extractable, true)
+  t.alike(derivedKey.algorithm, {
+    name: 'HMAC',
+    length: 1024,
+    hash: { name: 'SHA-512' }
+  })
+  t.alike(derivedKey.usages, ['sign'])
+
+  t.is(
+    Buffer.from(await webcrypto.subtle.exportKey('raw', derivedKey)).toString('hex'),
+    '90e269f053d383c4b2070be93238adf358f3d67bd7b17ca3de95f10a50a8385e66d8241c8c22c91cee75d7bda92e8111236b71b63c8f05973947428074d272f073de7d106ca1b6f5beeb22fc785a81666a9f00c675fdb5616858d14f472907a57fe282bb3832a76799fe4e1e2bda0aa33402f4d52ded8f65b91bd8248a034949'
+  )
+})
+
 test('subtle, digest sha256', async (t) => {
   const digest = await webcrypto.subtle.digest('SHA-256', Buffer.from('hello world'))
 
