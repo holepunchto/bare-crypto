@@ -5,6 +5,17 @@ import CryptoKey from './lib/web/crypto-key'
 
 type HashArg = 'SHA-1' | 'SHA-256' | 'SHA-384' | 'SHA-512' | { name: HashArg }
 
+type AesGcmUsage = 'encrypt' | 'decrypt' | 'wrapKey' | 'unwrapKey'
+
+interface AesGcmParams {
+  name: 'AES-GCM'
+  /** Must be 12 bytes. */
+  iv: ArrayBufferView | ArrayBuffer
+  additionalData?: ArrayBufferView | ArrayBuffer
+  /** Tag length in bits (default `128`). */
+  tagLength?: 96 | 112 | 128
+}
+
 interface JWK {
   alg?: string
   crv?: string
@@ -28,6 +39,12 @@ interface SubtleCrypto {
     extractable: boolean,
     usages: ('sign' | 'verify')[]
   ): Promise<{ publicKey: CryptoKey<'Ed25519'>; privateKey: CryptoKey<'Ed25519'> }>
+
+  generateKey(
+    algorithm: { name: 'AES-GCM'; length: 128 | 256 },
+    extractable: boolean,
+    usages: AesGcmUsage[]
+  ): Promise<CryptoKey<'AES-GCM'>>
 
   importKey(
     format: 'raw',
@@ -82,8 +99,54 @@ interface SubtleCrypto {
     usages: ('deriveKey' | 'deriveBits')[]
   ): Promise<CryptoKey<'HKDF'>>
 
+  importKey(
+    format: 'raw',
+    keyData: Buffer | ArrayBuffer,
+    algorithm: { name: 'AES-GCM' } | 'AES-GCM',
+    extractable: boolean,
+    usages: AesGcmUsage[]
+  ): Promise<CryptoKey<'AES-GCM'>>
+  importKey(
+    format: 'jwk',
+    keyData: JWK,
+    algorithm: { name: 'AES-GCM' } | 'AES-GCM',
+    extractable: boolean,
+    usages: AesGcmUsage[]
+  ): Promise<CryptoKey<'AES-GCM'>>
+
   exportKey(format: 'raw' | 'spki' | 'pkcs8', key: CryptoKey): Promise<ArrayBuffer>
   exportKey(format: 'jwk', key: CryptoKey): Promise<JWK>
+
+  /**
+   * Encrypt `data` using `key`. Resolves with the ciphertext followed by the authentication tag.
+   * @param algorithm - The AES-GCM parameters.
+   * @param key - The key to encrypt with; must include `'encrypt'` in its usages.
+   * @param data - The plaintext.
+   * @throws {INVALID_ACCESS} `algorithm` does not match the algorithm of `key`, or `key` cannot be
+   * used for encryption.
+   * @throws {NOT_SUPPORTED} The IV is not 12 bytes.
+   */
+  encrypt(
+    algorithm: AesGcmParams,
+    key: CryptoKey,
+    data: ArrayBufferView | ArrayBuffer
+  ): Promise<ArrayBuffer>
+
+  /**
+   * Decrypt `data` using `key`. Resolves with the plaintext.
+   * @param algorithm - The AES-GCM parameters used to encrypt.
+   * @param key - The key to decrypt with; must include `'decrypt'` in its usages.
+   * @param data - The ciphertext followed by the authentication tag.
+   * @throws {INVALID_ACCESS} `algorithm` does not match the algorithm of `key`, or `key` cannot be
+   * used for decryption.
+   * @throws {NOT_SUPPORTED} The IV is not 12 bytes.
+   * @throws {OPERATION_ERROR} The authentication tag does not match.
+   */
+  decrypt(
+    algorithm: AesGcmParams,
+    key: CryptoKey,
+    data: ArrayBufferView | ArrayBuffer
+  ): Promise<ArrayBuffer>
 
   /**
    * Sign `data` using `key`. `algorithm` selects the signing algorithm and must match the algorithm

@@ -1,6 +1,7 @@
 const crypto = require('.')
 const errors = require('./lib/errors')
 const CryptoKey = require('./lib/web/crypto-key')
+const aesGcm = require('./lib/web/algorithm/aes-gcm')
 const hmac = require('./lib/web/algorithm/hmac')
 const pbkdf2 = require('./lib/web/algorithm/pbkdf2')
 const hkdf = require('./lib/web/algorithm/hkdf')
@@ -28,6 +29,8 @@ exports.SubtleCrypto = class SubtleCrypto {
         return hmac.generateKey(algorithm, extractable, usages)
       case 'ed25519':
         return ed25519.generateKey(algorithm, extractable, usages)
+      case 'aes-gcm':
+        return aesGcm.generateKey(algorithm, extractable, usages)
       default:
         throw errors.NOT_SUPPORTED(
           `Algorithm '${algorithm.name}' does not support the generateKey() operation`
@@ -66,6 +69,8 @@ exports.SubtleCrypto = class SubtleCrypto {
           return pbkdf2.importKey(format, keyData, algorithm, extractable, usages)
         case 'hkdf':
           return hkdf.importKey(format, keyData, algorithm, extractable, usages)
+        case 'aes-gcm':
+          return aesGcm.importKey(format, keyData, algorithm, extractable, usages)
         default:
           throw errors.NOT_SUPPORTED(
             `Algorithm '${algorithm.name}' does not support the importKey() operation`
@@ -87,9 +92,55 @@ exports.SubtleCrypto = class SubtleCrypto {
         return hmac.exportKey(format, key)
       case 'ed25519':
         return ed25519.exportKey(format, key)
+      case 'aes-gcm':
+        return aesGcm.exportKey(format, key)
       default:
         throw errors.NOT_SUPPORTED(
           `Algorithm '${key.algorithm.name}' does not support the exportKey() operation`
+        )
+    }
+  }
+
+  // https://w3c.github.io/webcrypto/#SubtleCrypto-method-encrypt
+  async encrypt(algorithm, key, data) {
+    if (typeof algorithm === 'string') algorithm = { name: algorithm }
+
+    if (algorithm.name.toLowerCase() !== key.algorithm.name.toLowerCase()) {
+      throw errors.INVALID_ACCESS(`Algorithm '${algorithm.name}' does not match key'`)
+    }
+
+    if (!key.usages.includes('encrypt')) {
+      throw errors.INVALID_ACCESS('Key cannot be used for encryption')
+    }
+
+    switch (algorithm.name.toLowerCase()) {
+      case 'aes-gcm':
+        return aesGcm.encrypt(algorithm, key, data)
+      default:
+        throw errors.NOT_SUPPORTED(
+          `Algorithm '${algorithm.name}' does not support the encrypt() operation`
+        )
+    }
+  }
+
+  // https://w3c.github.io/webcrypto/#SubtleCrypto-method-decrypt
+  async decrypt(algorithm, key, data) {
+    if (typeof algorithm === 'string') algorithm = { name: algorithm }
+
+    if (algorithm.name.toLowerCase() !== key.algorithm.name.toLowerCase()) {
+      throw errors.INVALID_ACCESS(`Algorithm '${algorithm.name}' does not match key'`)
+    }
+
+    if (!key.usages.includes('decrypt')) {
+      throw errors.INVALID_ACCESS('Key cannot be used for decryption')
+    }
+
+    switch (algorithm.name.toLowerCase()) {
+      case 'aes-gcm':
+        return aesGcm.decrypt(algorithm, key, data)
+      default:
+        throw errors.NOT_SUPPORTED(
+          `Algorithm '${algorithm.name}' does not support the decrypt() operation`
         )
     }
   }
@@ -187,6 +238,9 @@ exports.SubtleCrypto = class SubtleCrypto {
     switch (derivedKeyType.name.toLowerCase()) {
       case 'hmac':
         length = hmac.getKeyLength(derivedKeyType)
+        break
+      case 'aes-gcm':
+        length = aesGcm.getKeyLength(derivedKeyType)
         break
       default:
         throw errors.NOT_SUPPORTED(

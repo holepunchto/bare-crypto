@@ -748,3 +748,355 @@ test('subtle, using disposes key', async (t) => {
 
   t.is(key.destroyed, true)
 })
+
+test('subtle, generateKey aes-gcm', async (t) => {
+  const key = await webcrypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, true, [
+    'encrypt',
+    'decrypt'
+  ])
+
+  t.is(key.type, 'secret')
+  t.is(key.extractable, true)
+  t.alike(key.algorithm, { name: 'AES-GCM', length: 256 })
+  t.alike(key.usages, ['encrypt', 'decrypt'])
+
+  const raw = await webcrypto.subtle.exportKey('raw', key)
+
+  t.is(raw.byteLength, 32)
+})
+
+test('subtle, generateKey aes-gcm, invalid length', async (t) => {
+  await t.exception(
+    webcrypto.subtle.generateKey({ name: 'AES-GCM', length: 100 }, true, ['encrypt']),
+    /OPERATION_ERROR/
+  )
+
+  await t.exception(
+    webcrypto.subtle.generateKey({ name: 'AES-GCM', length: 192 }, true, ['encrypt']),
+    /NOT_SUPPORTED/
+  )
+})
+
+test('subtle, generateKey aes-gcm, invalid usage', async (t) => {
+  await t.exception.all(
+    webcrypto.subtle.generateKey({ name: 'AES-GCM', length: 256 }, true, ['sign']),
+    SyntaxError
+  )
+})
+
+test('subtle, importKey aes-gcm + exportKey raw', async (t) => {
+  const key = await webcrypto.subtle.importKey('raw', Buffer.alloc(16, 1), 'AES-GCM', true, [
+    'encrypt'
+  ])
+
+  t.is(key.type, 'secret')
+  t.alike(key.algorithm, { name: 'AES-GCM', length: 128 })
+  t.alike(key.usages, ['encrypt'])
+
+  const raw = await webcrypto.subtle.exportKey('raw', key)
+
+  t.alike(Buffer.from(raw), Buffer.alloc(16, 1))
+})
+
+test('subtle, importKey aes-gcm + exportKey jwk', async (t) => {
+  const jwk = {
+    kty: 'oct',
+    k: 'AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE',
+    alg: 'A256GCM',
+    key_ops: ['encrypt', 'decrypt'],
+    ext: true
+  }
+
+  const key = await webcrypto.subtle.importKey('jwk', jwk, { name: 'AES-GCM' }, true, [
+    'encrypt',
+    'decrypt'
+  ])
+
+  t.alike(key.algorithm, { name: 'AES-GCM', length: 256 })
+  t.alike(await webcrypto.subtle.exportKey('jwk', key), jwk)
+})
+
+test('subtle, importKey aes-gcm, invalid parameters', async (t) => {
+  await t.exception(
+    webcrypto.subtle.importKey('raw', Buffer.alloc(15), 'AES-GCM', true, ['encrypt']),
+    /INVALID_DATA/,
+    'invalid length'
+  )
+
+  await t.exception(
+    webcrypto.subtle.importKey('raw', Buffer.alloc(24), 'AES-GCM', true, ['encrypt']),
+    /NOT_SUPPORTED/,
+    '192 bit key'
+  )
+
+  await t.exception.all(
+    webcrypto.subtle.importKey('raw', Buffer.alloc(16), 'AES-GCM', true, ['sign']),
+    SyntaxError,
+    'invalid usage'
+  )
+
+  await t.exception(
+    webcrypto.subtle.importKey('spki', Buffer.alloc(16), 'AES-GCM', true, ['encrypt']),
+    /NOT_SUPPORTED/,
+    'invalid format'
+  )
+
+  await t.exception(
+    webcrypto.subtle.importKey(
+      'jwk',
+      { kty: 'OKP', k: 'AQEBAQEBAQEBAQEBAQEBAQ' },
+      'AES-GCM',
+      true,
+      ['encrypt']
+    ),
+    /INVALID_DATA/,
+    'invalid jwk key type'
+  )
+
+  await t.exception(
+    webcrypto.subtle.importKey(
+      'jwk',
+      { kty: 'oct', k: 'AQEBAQEBAQEBAQEBAQEBAQ', alg: 'A256GCM' },
+      'AES-GCM',
+      true,
+      ['encrypt']
+    ),
+    /INVALID_DATA/,
+    'invalid jwk algorithm'
+  )
+
+  await t.exception(
+    webcrypto.subtle.importKey(
+      'jwk',
+      { kty: 'oct', k: 'AQEBAQEBAQEBAQEBAQEBAQ', use: 'sig' },
+      'AES-GCM',
+      true,
+      ['encrypt']
+    ),
+    /INVALID_DATA/,
+    'invalid jwk use'
+  )
+
+  await t.exception(
+    webcrypto.subtle.importKey(
+      'jwk',
+      { kty: 'oct', k: 'AQEBAQEBAQEBAQEBAQEBAQ', ext: false },
+      'AES-GCM',
+      true,
+      ['encrypt']
+    ),
+    /INVALID_DATA/,
+    'jwk not extractable'
+  )
+})
+
+test('subtle, exportKey aes-gcm, invalid format', async (t) => {
+  const key = await webcrypto.subtle.importKey('raw', Buffer.alloc(16, 1), 'AES-GCM', true, [
+    'encrypt'
+  ])
+
+  await t.exception(webcrypto.subtle.exportKey('spki', key), /NOT_SUPPORTED/)
+})
+
+test('subtle, encrypt + decrypt aes-gcm', async (t) => {
+  // Expected ciphertexts come from the Node.js Web Crypto implementation
+  const vectors = [
+    {
+      key: Buffer.alloc(16, 1),
+      algorithm: { name: 'AES-GCM', iv: Buffer.alloc(12, 2) },
+      expected: '3b817c0fa90e3113e58c6ad5270fc434ee0d322cdaf3df76f21c9b'
+    },
+    {
+      key: Buffer.alloc(16, 1),
+      algorithm: {
+        name: 'AES-GCM',
+        iv: Buffer.alloc(12, 2),
+        additionalData: Buffer.from('header')
+      },
+      expected: '3b817c0fa90e3113e58c6ab972c318e1433632e7907e2ee53e26d4'
+    },
+    {
+      key: Buffer.alloc(16, 1),
+      algorithm: { name: 'AES-GCM', iv: Buffer.alloc(12, 2), tagLength: 96 },
+      expected: '3b817c0fa90e3113e58c6ad5270fc434ee0d322cdaf3df'
+    },
+    {
+      key: Buffer.alloc(32, 1),
+      algorithm: { name: 'AES-GCM', iv: Buffer.alloc(12, 2).buffer },
+      expected: '6fb3a5252577b692a1a0d8507b22f467d6d65ae461c03e7d4cb427'
+    },
+    {
+      key: Buffer.alloc(32, 1),
+      algorithm: {
+        name: 'AES-GCM',
+        iv: Buffer.alloc(12, 2),
+        additionalData: Uint8Array.from(Buffer.from('header')).buffer,
+        tagLength: 128
+      },
+      expected: '6fb3a5252577b692a1a0d89d753ea50e8a1feb67721d691f36cc5c'
+    }
+  ]
+
+  for (const { key: material, algorithm, expected } of vectors) {
+    const key = await webcrypto.subtle.importKey('raw', material, 'AES-GCM', false, [
+      'encrypt',
+      'decrypt'
+    ])
+
+    const ciphertext = await webcrypto.subtle.encrypt(algorithm, key, Buffer.from('hello world'))
+
+    t.ok(ciphertext instanceof ArrayBuffer)
+    t.is(Buffer.from(ciphertext).toString('hex'), expected)
+
+    const plaintext = await webcrypto.subtle.decrypt(algorithm, key, ciphertext)
+
+    t.ok(plaintext instanceof ArrayBuffer)
+    t.is(Buffer.from(plaintext).toString(), 'hello world')
+  }
+})
+
+test('subtle, encrypt + decrypt aes-gcm, empty plaintext', async (t) => {
+  const key = await webcrypto.subtle.importKey('raw', Buffer.alloc(32, 1), 'AES-GCM', false, [
+    'encrypt',
+    'decrypt'
+  ])
+
+  const algorithm = { name: 'AES-GCM', iv: Buffer.alloc(12, 2) }
+
+  const ciphertext = await webcrypto.subtle.encrypt(algorithm, key, new ArrayBuffer(0))
+
+  t.is(Buffer.from(ciphertext).toString('hex'), 'b1347e98b8864e4b5d735d165dbb5c3b')
+
+  const plaintext = await webcrypto.subtle.decrypt(algorithm, key, ciphertext)
+
+  t.is(plaintext.byteLength, 0)
+})
+
+test('subtle, encrypt aes-gcm, invalid parameters', async (t) => {
+  const key = await webcrypto.subtle.importKey('raw', Buffer.alloc(16, 1), 'AES-GCM', false, [
+    'encrypt'
+  ])
+
+  const hmac = await webcrypto.subtle.importKey(
+    'raw',
+    Buffer.alloc(16, 1),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign']
+  )
+
+  const data = Buffer.from('hello world')
+
+  await t.exception(
+    webcrypto.subtle.encrypt({ name: 'AES-GCM', iv: Buffer.alloc(12), tagLength: 100 }, key, data),
+    /OPERATION_ERROR/,
+    'invalid tag length'
+  )
+
+  await t.exception(
+    webcrypto.subtle.encrypt({ name: 'AES-GCM', iv: Buffer.alloc(12), tagLength: 64 }, key, data),
+    /NOT_SUPPORTED/,
+    'unsupported tag length'
+  )
+
+  await t.exception(
+    webcrypto.subtle.encrypt({ name: 'AES-GCM', iv: Buffer.alloc(16) }, key, data),
+    /NOT_SUPPORTED/,
+    'unsupported iv length'
+  )
+
+  await t.exception.all(
+    webcrypto.subtle.encrypt({ name: 'AES-GCM', iv: 'iv' }, key, data),
+    TypeError,
+    'invalid iv'
+  )
+
+  await t.exception.all(
+    webcrypto.subtle.encrypt({ name: 'AES-GCM', iv: Buffer.alloc(12) }, key, 'data'),
+    TypeError,
+    'invalid data'
+  )
+
+  await t.exception(
+    webcrypto.subtle.encrypt({ name: 'AES-GCM', iv: Buffer.alloc(12) }, hmac, data),
+    /INVALID_ACCESS/,
+    'algorithm does not match key'
+  )
+
+  await t.exception(
+    webcrypto.subtle.encrypt({ name: 'HMAC' }, hmac, data),
+    /INVALID_ACCESS/,
+    'key cannot encrypt'
+  )
+
+  await t.exception(
+    webcrypto.subtle.decrypt({ name: 'AES-GCM', iv: Buffer.alloc(12) }, key, data),
+    /INVALID_ACCESS/,
+    'key cannot decrypt'
+  )
+
+  await t.exception(
+    webcrypto.subtle.decrypt({ name: 'AES-GCM', iv: Buffer.alloc(12) }, hmac, data),
+    /INVALID_ACCESS/,
+    'algorithm does not match key on decrypt'
+  )
+})
+
+test('subtle, decrypt aes-gcm, invalid ciphertext', async (t) => {
+  const key = await webcrypto.subtle.importKey('raw', Buffer.alloc(16, 1), 'AES-GCM', false, [
+    'encrypt',
+    'decrypt'
+  ])
+
+  const algorithm = { name: 'AES-GCM', iv: Buffer.alloc(12, 2) }
+
+  const ciphertext = Buffer.from(
+    await webcrypto.subtle.encrypt(algorithm, key, Buffer.from('hello world'))
+  )
+
+  ciphertext[0] ^= 1
+
+  await t.exception(
+    webcrypto.subtle.decrypt(algorithm, key, ciphertext),
+    /OPERATION_ERROR/,
+    'tampered ciphertext'
+  )
+
+  ciphertext[0] ^= 1
+
+  await t.exception(
+    webcrypto.subtle.decrypt(
+      { ...algorithm, additionalData: Buffer.from('other') },
+      key,
+      ciphertext
+    ),
+    /OPERATION_ERROR/,
+    'different additional data'
+  )
+
+  await t.exception(
+    webcrypto.subtle.decrypt(algorithm, key, Buffer.alloc(3)),
+    /OPERATION_ERROR/,
+    'shorter than the tag'
+  )
+})
+
+test('subtle, deriveKey pbkdf2, aes-gcm', async (t) => {
+  const baseKey = await webcrypto.subtle.importKey(
+    'raw',
+    Buffer.from('password'),
+    'PBKDF2',
+    false,
+    ['deriveKey']
+  )
+
+  const key = await webcrypto.subtle.deriveKey(
+    { name: 'PBKDF2', hash: 'SHA-256', salt: Buffer.from('salt'), iterations: 1 },
+    baseKey,
+    { name: 'AES-GCM', length: 256 },
+    true,
+    ['encrypt']
+  )
+
+  t.alike(key.algorithm, { name: 'AES-GCM', length: 256 })
+})
