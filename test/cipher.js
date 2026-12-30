@@ -241,6 +241,24 @@ test('decipheriv aes-256-gcm, additional data', (t) => {
   t.alike(decipher.final(), Buffer.from('hello world'))
 })
 
+test('cipheriv + decipheriv aes-128-gcm, short auth tag', (t) => {
+  const key = Buffer.alloc(16, 1)
+  const nonce = Buffer.alloc(12, 2)
+
+  const cipher = crypto.createCipheriv('aes-128-gcm', key, nonce, { authTagLength: 12 })
+  cipher.update('hello world')
+  const ciphertext = cipher.final()
+
+  // Expected tag comes from the Node.js implementation
+  t.alike(cipher.getAuthTag(), Buffer.from('d5270fc434ee0d322cdaf3df', 'hex'))
+
+  const decipher = crypto.createDecipheriv('aes-128-gcm', key, nonce, { authTagLength: 12 })
+  decipher.setAuthTag(cipher.getAuthTag())
+  decipher.update(ciphertext)
+
+  t.alike(decipher.final(), Buffer.from('hello world'))
+})
+
 test('decipheriv aes-256-gcm, tampered ciphertext', (t) => {
   const key = Buffer.alloc(32, 'secret key')
   const nonce = Buffer.alloc(12, 'vector')
