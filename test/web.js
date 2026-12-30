@@ -685,6 +685,45 @@ test('subtle, importKey raw, invalid key data', async (t) => {
   }
 })
 
+test('subtle, key usages cannot be widened', async (t) => {
+  const usages = ['sign']
+
+  const key = await webcrypto.subtle.importKey(
+    'raw',
+    Buffer.alloc(32, 1),
+    { name: 'HMAC', hash: 'SHA-256' },
+    true,
+    usages
+  )
+
+  usages.push('verify')
+
+  t.alike(key.usages, ['sign'], 'caller array is copied')
+
+  t.exception.all(() => key.usages.push('verify'), TypeError, 'usages are frozen')
+
+  const signature = await webcrypto.subtle.sign('HMAC', key, Buffer.from('a'))
+
+  await t.exception(
+    webcrypto.subtle.verify('HMAC', key, signature, Buffer.from('a')),
+    /INVALID_ACCESS/
+  )
+})
+
+test('subtle, exportKey jwk, key_ops is a copy', async (t) => {
+  const hmac = await webcrypto.subtle.generateKey({ name: 'HMAC', hash: 'SHA-256' }, true, ['sign'])
+
+  const { privateKey } = await webcrypto.subtle.generateKey('Ed25519', true, ['sign', 'verify'])
+
+  for (const key of [hmac, privateKey]) {
+    const jwk = await webcrypto.subtle.exportKey('jwk', key)
+
+    jwk.key_ops.push('verify')
+
+    t.alike(key.usages, ['sign'])
+  }
+})
+
 test('subtle, digest sha256', async (t) => {
   const digest = await webcrypto.subtle.digest('SHA-256', Buffer.from('hello world'))
 
