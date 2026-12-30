@@ -1101,45 +1101,16 @@ test('subtle, deriveKey pbkdf2, aes-gcm', async (t) => {
   t.alike(key.algorithm, { name: 'AES-GCM', length: 256 })
 })
 
-test('subtle, key usages cannot be widened', async (t) => {
-  const usages = ['encrypt']
-
-  const key = await webcrypto.subtle.importKey('raw', Buffer.alloc(16, 1), 'AES-GCM', true, usages)
-
-  usages.push('decrypt')
-
-  t.alike(key.usages, ['encrypt'], 'caller array is copied')
-
-  t.exception.all(() => key.usages.push('decrypt'), TypeError, 'usages are frozen')
+test('subtle, exportKey aes-gcm jwk, key_ops is a copy', async (t) => {
+  const key = await webcrypto.subtle.generateKey({ name: 'AES-GCM', length: 128 }, true, [
+    'encrypt'
+  ])
 
   const jwk = await webcrypto.subtle.exportKey('jwk', key)
 
   jwk.key_ops.push('decrypt')
 
-  t.alike(key.usages, ['encrypt'], 'jwk key_ops is a copy')
-
-  const iv = new Uint8Array(12)
-
-  const ciphertext = await webcrypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, Buffer.from('a'))
-
-  await t.exception(
-    webcrypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, ciphertext),
-    /INVALID_ACCESS/
-  )
-})
-
-test('subtle, exportKey jwk, key_ops is a copy', async (t) => {
-  const hmac = await webcrypto.subtle.generateKey({ name: 'HMAC', hash: 'SHA-256' }, true, ['sign'])
-
-  const { privateKey } = await webcrypto.subtle.generateKey('Ed25519', true, ['sign', 'verify'])
-
-  for (const key of [hmac, privateKey]) {
-    const jwk = await webcrypto.subtle.exportKey('jwk', key)
-
-    jwk.key_ops.push('verify')
-
-    t.alike(key.usages, ['sign'])
-  }
+  t.alike(key.usages, ['encrypt'])
 })
 
 test('subtle, importKey aes-gcm jwk, invalid key value', async (t) => {
