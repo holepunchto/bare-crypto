@@ -1150,3 +1150,33 @@ test('subtle, exportKey jwk, key_ops is a copy', async (t) => {
     t.alike(key.usages, ['sign'])
   }
 })
+
+test('subtle, importKey aes-gcm jwk, invalid key value', async (t) => {
+  for (const k of [undefined, 16, new Array(16).fill(1)]) {
+    await t.exception(
+      webcrypto.subtle.importKey('jwk', { kty: 'oct', k }, 'AES-GCM', true, ['encrypt']),
+      /INVALID_DATA/
+    )
+  }
+})
+
+test('subtle, importKey aes-gcm jwk, key_ops', async (t) => {
+  const k = 'AQEBAQEBAQEBAQEBAQEBAQ'
+
+  const key = await webcrypto.subtle.importKey(
+    'jwk',
+    { kty: 'oct', k, key_ops: ['encrypt', 'decrypt'] },
+    'AES-GCM',
+    true,
+    ['decrypt']
+  )
+
+  t.alike(key.usages, ['decrypt'], 'subset of key_ops')
+
+  for (const key_ops of [['encrypt'], ['sign'], [], 'decrypt']) {
+    await t.exception(
+      webcrypto.subtle.importKey('jwk', { kty: 'oct', k, key_ops }, 'AES-GCM', true, ['decrypt']),
+      /INVALID_DATA/
+    )
+  }
+})
