@@ -7,6 +7,7 @@ const pbkdf2 = require('./lib/web/algorithm/pbkdf2')
 const hkdf = require('./lib/web/algorithm/hkdf')
 const ed25519 = require('./lib/web/algorithm/ed25519')
 const sha = require('./lib/web/algorithm/sha')
+const { normalizeBufferSource } = require('./lib/web/normalize')
 
 exports.CryptoKey = CryptoKey
 
@@ -48,12 +49,10 @@ exports.SubtleCrypto = class SubtleCrypto {
       case 'raw':
       case 'pkcs8':
       case 'spki': {
-        const bytes = ArrayBuffer.isView(keyData)
-          ? new Uint8Array(keyData.buffer, keyData.byteOffset, keyData.byteLength)
-          : new Uint8Array(keyData)
+        const view = normalizeBufferSource(keyData, 'Key data')
 
-        keyData = Buffer.allocUnsafeSlow(bytes.byteLength)
-        keyData.set(bytes)
+        keyData = Buffer.allocUnsafeSlow(view.byteLength)
+        keyData.set(new Uint8Array(view.buffer, view.byteOffset, view.byteLength))
         owned = true
         break
       }
