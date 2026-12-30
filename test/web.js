@@ -676,6 +676,15 @@ test('subtle, deriveKey hkdf', async (t) => {
   )
 })
 
+test('subtle, importKey raw, invalid key data', async (t) => {
+  for (const keyData of [16, '16', { length: 16 }, new Array(16).fill(1), null]) {
+    await t.exception.all(
+      webcrypto.subtle.importKey('raw', keyData, { name: 'HMAC', hash: 'SHA-256' }, true, ['sign']),
+      TypeError
+    )
+  }
+})
+
 test('subtle, digest sha256', async (t) => {
   const digest = await webcrypto.subtle.digest('SHA-256', Buffer.from('hello world'))
 
