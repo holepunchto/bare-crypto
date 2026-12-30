@@ -1,6 +1,7 @@
 const crypto = require('.')
 const errors = require('./lib/errors')
 const CryptoKey = require('./lib/web/crypto-key')
+const { normalizeBufferSource } = require('./lib/web/normalize')
 const aesGcm = require('./lib/web/algorithm/aes-gcm')
 const hmac = require('./lib/web/algorithm/hmac')
 const pbkdf2 = require('./lib/web/algorithm/pbkdf2')
@@ -48,12 +49,10 @@ exports.SubtleCrypto = class SubtleCrypto {
       case 'raw':
       case 'pkcs8':
       case 'spki': {
-        const bytes = ArrayBuffer.isView(keyData)
-          ? new Uint8Array(keyData.buffer, keyData.byteOffset, keyData.byteLength)
-          : new Uint8Array(keyData)
+        const view = normalizeBufferSource(keyData, 'Key data')
 
-        keyData = Buffer.allocUnsafeSlow(bytes.byteLength)
-        keyData.set(bytes)
+        keyData = Buffer.allocUnsafeSlow(view.byteLength)
+        keyData.set(new Uint8Array(view.buffer, view.byteOffset, view.byteLength))
         owned = true
         break
       }

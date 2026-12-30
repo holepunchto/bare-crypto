@@ -1100,3 +1100,12 @@ test('subtle, deriveKey pbkdf2, aes-gcm', async (t) => {
 
   t.alike(key.algorithm, { name: 'AES-GCM', length: 256 })
 })
+
+test('subtle, importKey raw, invalid key data', async (t) => {
+  for (const keyData of [16, '16', { length: 16 }, new Array(16).fill(1), null]) {
+    await t.exception.all(
+      webcrypto.subtle.importKey('raw', keyData, 'AES-GCM', true, ['encrypt']),
+      TypeError
+    )
+  }
+})
