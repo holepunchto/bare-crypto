@@ -1,6 +1,6 @@
 {
   "name": "bare-crypto",
-  "version": "1.18.0",
+  "version": "1.18.1",
   "description": "Cryptographic primitives for JavaScript",
   "exports": {
     "./package": "./package.json",
